@@ -276,6 +276,14 @@ inline bool car_awake(const State &s, uint32_t now_ms) {
   return s.frames > 0 && now_ms - s.last_frame_ms < 5000;
 }
 
+#ifdef ESP_PLATFORM
+}  // namespace leaf
+#include <esp_sleep.h>
+namespace leaf {
+// True when CAN activity on the RX pin woke the chip (rather than the timer or power-on).
+inline bool woke_from_can() { return esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_GPIO; }
+#endif
+
 // ---- Logging --------------------------------------------------------------------------------
 
 // One line with every decoded value, then the last raw frame of each watched ID.

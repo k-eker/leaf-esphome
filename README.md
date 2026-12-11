@@ -39,7 +39,8 @@ messages and sends them to Home Assistant over your Wi-Fi. There's no cloud and 
 - The firmware is ESPHome with its CAN set to **listen-only**: it never sends anything to the
   car.
 - When the car is off and asleep, the ESP32 sleeps too. It wakes when the car's network starts
-  talking (you get in, or charging starts), and every 30 minutes to check the 12 V battery.
+  talking (you get in, or charging starts). Every 30 minutes it also wakes for a few seconds to
+  send Home Assistant the 12 V battery's voltage.
 - Home Assistant keeps the last values while it sleeps, so you still see the battery level of a
   parked car. While you're driving away from home Wi-Fi, the entities show as unavailable; they
   come back when you're home.
@@ -82,7 +83,7 @@ At the top of `firmware/leaf.yaml`:
 | `v12_ratio` | 7.667 | Adjust until "12V battery" matches a multimeter |
 | `awake_volts` | 13.0 | Above this the car is charging its 12 V battery, so it's awake |
 | `quiet_seconds` | 60 | How long the car's network has to be quiet before it sleeps |
-| `check_every` | 30min | How often it wakes by itself |
+| `check_every` | 30min | How often it wakes to report the 12 V battery while the car sleeps |
 | `wh_per_gid` | 80 | Energy per GID |
 | `miles_per_kwh` | 4.0 | For the range estimate |
 | `full_charge_slot` | 8 | Which "time to full" to show: 8 = 100% at 3.3 kW, 5 = 100% at 6.6 kW |

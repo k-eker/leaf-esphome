@@ -57,7 +57,7 @@ dongles only use pins 6 and 14, which is a different network, so they can't see 
 ## Power use
 
 While the car sleeps, the XIAO sleeps too. It wakes when the car's network does, and every 30
-minutes to check the 12 V battery. While it's asleep, the CAN board, the converter and the
+minutes for a few seconds to report the 12 V battery over Wi-Fi. While it's asleep, the CAN board, the converter and the
 voltage divider still draw a little: it should be a few mA, or roughly 0.1 Ah a day. Measure
 yours with a multimeter in series with pin 16, and please share the number in an issue. If
 you leave the car parked for more than a month, unplug it.

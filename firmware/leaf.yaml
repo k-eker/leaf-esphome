@@ -20,7 +20,7 @@ substitutions:
   v12_ratio: "7.667"   # (100k + 15k) / 15k. Adjust until "12V battery" matches a multimeter
   awake_volts: "13.0"  # above this the car's DC-DC is charging the 12 V battery
   quiet_seconds: "60"  # go to sleep once the car's network has been quiet this long
-  check_every: 30min   # also wake this often to look at the 12 V battery
+  check_every: 30min   # while the car sleeps, wake this often to report the 12 V battery
 
   wh_per_gid: "80"     # energy per GID; 80 Wh is the usual figure for 24 and 30 kWh packs
   miles_per_kwh: "4.0" # your typical efficiency, for the range estimate
@@ -85,8 +85,16 @@ canbus:
         then:
           - lambda: "leaf::handle(can_id, x, millis());"
 
+globals:
+  - id: wake_mode
+    type: int
+    initial_value: "0"
+
 script:
-  # Runs once after waking: listen for 3 s, then stay up or go back to sleep.
+  # Runs once after waking: listen for 3 s, then decide.
+  #   car awake or on USB -> Wi-Fi on, stay up
+  #   car asleep, timed wake -> Wi-Fi on just long enough to report the 12 V battery, then sleep
+  #   car asleep, woken by a few stray CAN frames -> straight back to sleep
   - id: decide
     then:
       - delay: 3s
@@ -95,16 +103,29 @@ script:
       - lambda: |-
           auto reason = leaf::wake_reason(id(v12_battery).state, ${awake_volts},
                                           leaf::state().frames);
-          if (reason == leaf::Wake::ASLEEP) {
-            ESP_LOGI("leaf", "Car asleep (%.2f V, %u frames), back to sleep",
-                     id(v12_battery).state, (unsigned) leaf::state().frames);
-            id(sleeper).begin_sleep(true);
-            return;
-          }
-          ESP_LOGI("leaf", "%s (%.2f V, %u frames), Wi-Fi on",
-                   reason == leaf::Wake::BENCH ? "On USB power" : "Car awake",
-                   id(v12_battery).state, (unsigned) leaf::state().frames);
+          id(wake_mode) = (int) reason;
+          const char *what = reason == leaf::Wake::BENCH ? "On USB power"
+                           : reason == leaf::Wake::CAR_AWAKE ? "Car awake" : "Car asleep";
+          ESP_LOGI("leaf", "%s (%.2f V, %u frames)", what, id(v12_battery).state,
+                   (unsigned) leaf::state().frames);
+      - if:
+          condition:
+            lambda: "return id(wake_mode) == (int) leaf::Wake::ASLEEP && leaf::woke_from_can();"
+          then:
+            - deep_sleep.enter: sleeper
       - wifi.enable:
+      - if:
+          condition:
+            lambda: "return id(wake_mode) == (int) leaf::Wake::ASLEEP;"
+          then:
+            - wait_until:
+                condition:
+                  api.connected:
+                timeout: 20s
+            - component.update: v12_battery
+            - delay: 3s
+            - logger.log: "12 V battery reported, back to sleep"
+            - deep_sleep.enter: sleeper
 
   - id: keep_awake_timeout
     mode: restart
