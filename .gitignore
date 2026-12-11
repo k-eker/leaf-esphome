@@ -1,0 +1,5 @@
+# ESPHome build output and your Wi-Fi details
+firmware/.esphome/
+firmware/secrets.yaml
+
+.DS_Store

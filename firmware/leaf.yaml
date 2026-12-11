@@ -1,0 +1,344 @@
+# Nissan Leaf (2011-2017) battery and charging in Home Assistant.
+#
+# Listens to the car's EV-CAN network through the OBD-II port. Listen-only: it never sends
+# anything to the car. Sleeps while the car sleeps and wakes when the car's network does.
+#
+#   cp secrets.example.yaml secrets.yaml   # then fill in your Wi-Fi
+#   esphome run leaf.yaml                  # first time over USB
+#
+# Wiring and parts: ../hardware/
+
+substitutions:
+  name: leaf
+  friendly_name: Nissan Leaf
+
+  # Seeed Studio XIAO ESP32-C3 pins
+  can_rx_pin: GPIO4    # D2. Must be GPIO0-5: CAN activity on it wakes the chip
+  can_tx_pin: GPIO5    # D3. Needs the 10k pull-up to 3V3 (keeps it quiet while asleep)
+  v12_pin: GPIO3       # D1. 12 V sense: 100k from 12 V, 15k to ground
+
+  v12_ratio: "7.667"   # (100k + 15k) / 15k. Adjust until "12V battery" matches a multimeter
+  awake_volts: "13.0"  # above this the car's DC-DC is charging the 12 V battery
+  quiet_seconds: "60"  # go to sleep once the car's network has been quiet this long
+  check_every: 30min   # also wake this often to look at the 12 V battery
+
+  wh_per_gid: "80"     # energy per GID; 80 Wh is the usual figure for 24 and 30 kWh packs
+  miles_per_kwh: "4.0" # your typical efficiency, for the range estimate
+  full_charge_slot: "8" # time-to-full slot: 8 = 100% at 3.3 kW, 5 = 100% at 6.6 kW
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  project:
+    name: k-eker.leaf-esphome
+    version: "0.1.0"
+  includes:
+    - leaf_can.h
+  on_boot:
+    priority: -100
+    then:
+      - lambda: "leaf::config().full_charge_slot = ${full_charge_slot};"
+      - script.execute: decide
+
+esp32:
+  board: seeed_xiao_esp32c3
+  framework:
+    type: esp-idf
+
+logger:
+  level: INFO  # DEBUG logs every CAN frame, thousands a second
+
+api:
+  reboot_timeout: 0s  # the car is often out of Wi-Fi range; don't reboot over it
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  enable_on_boot: false  # turned on only once we know the car is awake
+  reboot_timeout: 0s
+
+deep_sleep:
+  id: sleeper
+  sleep_duration: ${check_every}
+  wakeup_pin:
+    number: ${can_rx_pin}
+    inverted: true  # the transceiver pulls RX low when the network becomes busy
+    allow_other_uses: true
+
+canbus:
+  - platform: esp32_can
+    id: ev_can
+    rx_pin:
+      number: ${can_rx_pin}
+      allow_other_uses: true  # also the deep sleep wake pin
+    tx_pin: ${can_tx_pin}
+    can_id: 0  # required by ESPHome, unused: listen-only never transmits
+    bit_rate: 500KBPS
+    mode: LISTENONLY
+    rx_queue_len: 128
+    on_frame:
+      - can_id: 0
+        can_id_mask: 0  # every frame
+        then:
+          - lambda: "leaf::handle(can_id, x, millis());"
+
+script:
+  # Runs once after waking: listen for 3 s, then stay up or go back to sleep.
+  - id: decide
+    then:
+      - delay: 3s
+      - component.update: v12_battery
+      - delay: 300ms
+      - lambda: |-
+          auto reason = leaf::wake_reason(id(v12_battery).state, ${awake_volts},
+                                          leaf::state().frames);
+          if (reason == leaf::Wake::ASLEEP) {
+            ESP_LOGI("leaf", "Car asleep (%.2f V, %u frames), back to sleep",
+                     id(v12_battery).state, (unsigned) leaf::state().frames);
+            id(sleeper).begin_sleep(true);
+            return;
+          }
+          ESP_LOGI("leaf", "%s (%.2f V, %u frames), Wi-Fi on",
+                   reason == leaf::Wake::BENCH ? "On USB power" : "Car awake",
+                   id(v12_battery).state, (unsigned) leaf::state().frames);
+      - wifi.enable:
+
+  - id: keep_awake_timeout
+    mode: restart
+    then:
+      - delay: 30min
+      - switch.turn_off: keep_awake
+
+interval:
+  - interval: 10s
+    then:
+      - lambda: |-
+          if (leaf::state().frames > 0) ESP_LOGI("leaf", "%s", leaf::summary(leaf::state()).c_str());
+          if (id(keep_awake).state) return;
+          if (millis() < 10000) return;  // the decide script handles the first seconds
+          if (leaf::time_to_sleep(leaf::state(), id(v12_battery).state, ${awake_volts},
+                                  millis(), ${quiet_seconds} * 1000)) {
+            ESP_LOGI("leaf", "Car's network quiet for ${quiet_seconds} s, going to sleep");
+            id(sleeper).begin_sleep(true);
+          }
+
+switch:
+  - platform: template
+    id: keep_awake
+    name: Stay awake
+    icon: mdi:sleep-off
+    entity_category: config
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - script.execute: keep_awake_timeout
+
+binary_sensor:
+  - platform: template
+    name: Plugged in
+    device_class: plug
+    lambda: "return leaf::plugged_in(leaf::state());"
+  - platform: template
+    name: Car awake
+    entity_category: diagnostic
+    device_class: running
+    lambda: "return leaf::car_awake(leaf::state(), millis());"
+
+text_sensor:
+  - platform: template
+    name: Charging
+    icon: mdi:ev-station
+    update_interval: 10s
+    lambda: |-
+      auto c = leaf::state().charge;
+      if (c == leaf::Charge::UNKNOWN) return {};
+      return std::string(leaf::charge_name(c));
+  - platform: template
+    name: Power limited
+    icon: mdi:battery-alert-variant-outline
+    entity_category: diagnostic
+    update_interval: 30s
+    lambda: |-
+      auto r = leaf::state().limit_reason;
+      if (r == 0xFF) return {};
+      return std::string(leaf::limit_name(r));
+
+sensor:
+  - platform: adc
+    id: v12_battery
+    name: 12V battery
+    pin: ${v12_pin}
+    attenuation: 12db
+    samples: 16
+    update_interval: 30s
+    accuracy_decimals: 2
+    device_class: voltage
+    state_class: measurement
+    unit_of_measurement: V
+    filters:
+      - multiply: ${v12_ratio}
+
+  - platform: template
+    name: Battery
+    device_class: battery
+    state_class: measurement
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: "return leaf::state().soc_dash;"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Battery (BMS)
+    icon: mdi:battery-high
+    state_class: measurement
+    unit_of_measurement: "%"
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: "return leaf::state().soc_bms;"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Energy left
+    device_class: energy_storage
+    state_class: measurement
+    unit_of_measurement: kWh
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: "return leaf::energy_kwh(leaf::state(), ${wh_per_gid});"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Range estimate
+    icon: mdi:map-marker-distance
+    device_class: distance
+    state_class: measurement
+    unit_of_measurement: mi
+    accuracy_decimals: 0
+    update_interval: 10s
+    lambda: "return leaf::energy_kwh(leaf::state(), ${wh_per_gid}) * ${miles_per_kwh};"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Battery health
+    icon: mdi:battery-heart-variant
+    state_class: measurement
+    unit_of_measurement: "%"
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: "return leaf::state().soh;"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Capacity bars
+    icon: mdi:battery-high
+    state_class: measurement
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: |-
+      int b = leaf::state().capacity_bars;
+      return b < 0 ? NAN : (float) b;
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: GIDs
+    icon: mdi:counter
+    state_class: measurement
+    accuracy_decimals: 0
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: |-
+      int g = leaf::state().gids;
+      return g < 0 ? NAN : (float) g;
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Charge power
+    device_class: power
+    state_class: measurement
+    unit_of_measurement: kW
+    accuracy_decimals: 1
+    update_interval: 10s
+    lambda: "return leaf::state().charge_power;"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Time to full
+    device_class: duration
+    unit_of_measurement: min
+    accuracy_decimals: 0
+    update_interval: 30s
+    lambda: "return leaf::state().full_in_min;"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Pack voltage
+    device_class: voltage
+    state_class: measurement
+    unit_of_measurement: V
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: "return leaf::state().pack_voltage;"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Pack current
+    device_class: current
+    state_class: measurement
+    unit_of_measurement: A
+    accuracy_decimals: 1
+    entity_category: diagnostic
+    update_interval: 10s
+    lambda: "return leaf::state().pack_current;"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Battery power
+    device_class: power
+    state_class: measurement
+    unit_of_measurement: kW
+    accuracy_decimals: 2
+    update_interval: 10s
+    lambda: |-
+      auto &s = leaf::state();
+      return s.pack_voltage * s.pack_current / 1000.0f;
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Battery temperature
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: °C
+    accuracy_decimals: 0
+    update_interval: 60s
+    lambda: "return leaf::state().battery_temp;"
+    filters:
+      - filter_out: nan
+
+  - platform: template
+    name: Outside temperature
+    device_class: temperature
+    state_class: measurement
+    unit_of_measurement: °C
+    accuracy_decimals: 1
+    update_interval: 60s
+    lambda: "return leaf::state().outside_temp;"
+    filters:
+      - filter_out: nan

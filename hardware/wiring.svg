@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif" font-size="14">
+  <title>Leaf ESPHome wiring</title>
+  <defs>
+    <g id="gnd" stroke="#222" stroke-width="2" fill="none">
+      <path d="M-9,0 h18 M-6,5 h12 M-3,10 h6"/>
+    </g>
+  </defs>
+
+  <rect width="960" height="640" fill="#ffffff"/>
+
+  <!-- OBD-II plug -->
+  <rect x="30" y="60" width="190" height="490" rx="10" fill="#f4f4f6" stroke="#555" stroke-width="2"/>
+  <text x="125" y="88" text-anchor="middle" font-weight="700" font-size="16">OBD-II plug</text>
+  <text x="125" y="106" text-anchor="middle" fill="#666" font-size="12">into the car's diagnostic port</text>
+  <text x="208" y="125" text-anchor="end">16  +12 V</text>
+  <text x="208" y="205" text-anchor="end">4  ground</text>
+  <text x="208" y="245" text-anchor="end">5  ground</text>
+  <text x="208" y="475" text-anchor="end">13  EV-CAN high</text>
+  <text x="208" y="515" text-anchor="end">12  EV-CAN low</text>
+  <g fill="#555"><circle cx="220" cy="120" r="4"/><circle cx="220" cy="200" r="4"/><circle cx="220" cy="240" r="4"/><circle cx="220" cy="470" r="4"/><circle cx="220" cy="510" r="4"/></g>
+
+  <!-- grounds from pins 4 and 5 -->
+  <path d="M220,200 H250 M220,240 H250 M250,200 V268" stroke="#222" stroke-width="2" fill="none"/>
+  <use href="#gnd" transform="translate(250,268)"/>
+
+  <!-- 12 V path: fuse -->
+  <path d="M220,120 H262" stroke="#c0392b" stroke-width="3" fill="none"/>
+  <rect x="262" y="110" width="56" height="20" rx="3" fill="#fff" stroke="#c0392b" stroke-width="2"/>
+  <path d="M262,120 H318" stroke="#c0392b" stroke-width="1.5"/>
+  <text x="290" y="100" text-anchor="middle" font-size="12">1 A fuse</text>
+  <path d="M318,120 H450" stroke="#c0392b" stroke-width="3" fill="none"/>
+  <text x="232" y="146" font-size="11" fill="#c0392b">always on, even</text>
+  <text x="232" y="160" font-size="11" fill="#c0392b">with the car off</text>
+
+  <!-- TVS diode to ground -->
+  <circle cx="360" cy="120" r="4" fill="#c0392b"/>
+  <path d="M360,120 V168" stroke="#c0392b" stroke-width="2" fill="none"/>
+  <path d="M350,190 L370,190 L360,172 Z" fill="#fff" stroke="#222" stroke-width="2"/>
+  <path d="M348,172 h24 M348,172 v-4 M372,172 v4" stroke="#222" stroke-width="2" fill="none"/>
+  <path d="M360,190 V212" stroke="#222" stroke-width="2"/>
+  <use href="#gnd" transform="translate(360,212)"/>
+  <text x="330" y="186" text-anchor="end" font-size="12">TVS</text>
+  <text x="330" y="200" text-anchor="end" font-size="11" fill="#666">SMBJ18A</text>
+
+  <!-- 12 V sense divider -->
+  <circle cx="410" cy="120" r="4" fill="#c0392b"/>
+  <path d="M410,120 V180" stroke="#c0392b" stroke-width="2" fill="none"/>
+  <rect x="403" y="180" width="14" height="42" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="425" y="206" font-size="12">100k</text>
+  <path d="M410,222 V300" stroke="#8e44ad" stroke-width="2" fill="none"/>
+  <circle cx="410" cy="270" r="4" fill="#8e44ad"/>
+  <rect x="403" y="300" width="14" height="42" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="425" y="326" font-size="12">15k</text>
+  <path d="M410,342 V362" stroke="#222" stroke-width="2"/>
+  <use href="#gnd" transform="translate(410,362)"/>
+  <!-- 100 nF -->
+  <path d="M410,270 H470 V292" stroke="#8e44ad" stroke-width="2" fill="none"/>
+  <path d="M458,292 h24 M458,299 h24" stroke="#222" stroke-width="2.5"/>
+  <path d="M470,299 V318" stroke="#222" stroke-width="2"/>
+  <use href="#gnd" transform="translate(470,318)"/>
+  <text x="490" y="300" font-size="12">100 nF</text>
+  <path d="M470,270 H690" stroke="#8e44ad" stroke-width="2" fill="none"/>
+  <text x="560" y="262" text-anchor="middle" font-size="12" fill="#8e44ad">12 V sense (max ~2 V)</text>
+
+  <!-- buck converter -->
+  <rect x="450" y="92" width="140" height="56" rx="6" fill="#fdf2e9" stroke="#d35400" stroke-width="2"/>
+  <text x="520" y="116" text-anchor="middle" font-weight="600">5 V buck</text>
+  <text x="520" y="134" text-anchor="middle" font-size="11" fill="#666">4–36 V in, low idle current</text>
+  <path d="M520,148 V168" stroke="#222" stroke-width="2"/>
+  <use href="#gnd" transform="translate(520,168)"/>
+  <path d="M590,120 H618" stroke="#d35400" stroke-width="3" fill="none"/>
+  <!-- Schottky -->
+  <path d="M618,108 L618,132 L640,120 Z" fill="#fff" stroke="#222" stroke-width="2"/>
+  <path d="M640,108 V132 M640,108 h-4 M640,132 h4" stroke="#222" stroke-width="2" fill="none"/>
+  <text x="630" y="100" text-anchor="middle" font-size="11" fill="#666">1N5817</text>
+  <path d="M640,120 H690" stroke="#d35400" stroke-width="3" fill="none"/>
+  <text x="665" y="146" text-anchor="middle" font-size="11" fill="#d35400">5 V</text>
+
+  <!-- XIAO ESP32-C3 -->
+  <rect x="690" y="72" width="230" height="260" rx="10" fill="#eef6fb" stroke="#2471a3" stroke-width="2"/>
+  <text x="805" y="94" text-anchor="middle" font-weight="700" font-size="16">XIAO ESP32-C3</text>
+  <text x="815" y="110" text-anchor="middle" font-size="11" fill="#666">with its external Wi-Fi antenna</text>
+  <text x="702" y="125">5V</text>
+  <text x="702" y="175">GND</text>
+  <text x="702" y="275">D1 · GPIO3</text>
+  <path d="M690,170 H660 V186" stroke="#222" stroke-width="2" fill="none"/>
+  <use href="#gnd" transform="translate(660,186)"/>
+  <g font-size="12" text-anchor="middle">
+    <text x="730" y="318">3V3</text>
+    <text x="800" y="306">D3</text>
+    <text x="800" y="320" font-size="10" fill="#666">GPIO5</text>
+    <text x="870" y="306">D2</text>
+    <text x="870" y="320" font-size="10" fill="#666">GPIO4</text>
+  </g>
+
+  <!-- links between the XIAO and the CAN board -->
+  <path d="M730,332 V430" stroke="#7d3c98" stroke-width="2.5" fill="none"/>
+  <path d="M800,332 V430" stroke="#117a65" stroke-width="2.5" fill="none"/>
+  <path d="M870,332 V430" stroke="#1f618d" stroke-width="2.5" fill="none"/>
+  <circle cx="730" cy="381" r="4" fill="#7d3c98"/>
+  <circle cx="800" cy="381" r="4" fill="#117a65"/>
+  <path d="M730,381 H744 M786,381 H800" stroke="#222" stroke-width="2"/>
+  <rect x="744" y="374" width="42" height="14" fill="#fff" stroke="#222" stroke-width="2"/>
+  <text x="765" y="368" text-anchor="middle" font-size="12" font-weight="600">10k</text>
+  <text x="765" y="404" text-anchor="middle" font-size="10" fill="#666">keeps TX quiet</text>
+  <text x="811" y="356" font-size="11" fill="#117a65">TX</text>
+  <text x="881" y="356" font-size="11" fill="#1f618d">RX + wake</text>
+
+  <!-- CAN transceiver -->
+  <rect x="690" y="430" width="230" height="130" rx="10" fill="#eafaf1" stroke="#1e8449" stroke-width="2"/>
+  <g font-size="12" text-anchor="middle">
+    <text x="730" y="448">3V3</text>
+    <text x="800" y="448">CTX</text>
+    <text x="870" y="448">CRX</text>
+  </g>
+  <text x="805" y="500" text-anchor="middle" font-weight="700" font-size="16">SN65HVD230</text>
+  <text x="805" y="518" text-anchor="middle" font-size="11" fill="#666">CAN transceiver board</text>
+  <text x="702" y="475" font-size="12">CANH</text>
+  <text x="702" y="515" font-size="12">CANL</text>
+  <text x="805" y="550" text-anchor="middle" font-size="11" fill="#b03a2e" font-weight="600">remove its 120 Ω resistor</text>
+  <path d="M920,500 H940 V590" stroke="#222" stroke-width="2" fill="none"/>
+  <use href="#gnd" transform="translate(940,590)"/>
+  <text x="926" y="494" font-size="11">GND</text>
+
+  <!-- CAN pair -->
+  <path d="M220,470 H690" stroke="#2e86c1" stroke-width="3" fill="none"/>
+  <path d="M220,510 H690" stroke="#28b463" stroke-width="3" fill="none"/>
+  <text x="455" y="462" text-anchor="middle" font-size="12" fill="#2e86c1">CAN high</text>
+  <text x="455" y="530" text-anchor="middle" font-size="12" fill="#28b463">CAN low</text>
+  <text x="455" y="494" text-anchor="middle" font-size="11" fill="#666">twist the pair, keep it under 30 cm</text>
+
+  <!-- notes -->
+  <text x="30" y="590" font-size="12" fill="#444">All grounds join together. The firmware is listen-only: nothing is ever sent to the car.</text>
+  <text x="30" y="610" font-size="12" fill="#444">Don't plug in USB while it's on the car's power unless the 1N5817 is fitted.</text>
+</svg>

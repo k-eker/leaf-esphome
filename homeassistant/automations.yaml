@@ -1,0 +1,33 @@
+# Two example automations. Settings → Automations → Create → Edit in YAML, paste one in,
+# and change notify.notify to your phone's notify action.
+
+- alias: Leaf - Charged to 80%
+  description: Tells you once the car reaches 80% while charging.
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.nissan_leaf_battery
+      above: 79
+  conditions:
+    - condition: state
+      entity_id: binary_sensor.nissan_leaf_plugged_in
+      state: "on"
+  actions:
+    - action: notify.notify
+      data:
+        title: Car charged
+        message: "The Leaf is at {{ states('sensor.nissan_leaf_battery') }}%."
+
+- alias: Leaf - 12V battery low
+  description: >-
+    The 12 V battery is what usually leaves old Leafs stranded. Below about 12.2 V at rest it
+    needs a charge (drive the car, or put a charger on it).
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.nissan_leaf_12v_battery
+      below: 12.2
+      for: "01:00:00"
+  actions:
+    - action: notify.notify
+      data:
+        title: Leaf 12 V battery low
+        message: "It's at {{ states('sensor.nissan_leaf_12v_battery') }} V."

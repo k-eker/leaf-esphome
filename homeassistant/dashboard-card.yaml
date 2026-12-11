@@ -1,0 +1,29 @@
+# A card for the car. Dashboard → Edit → Add card → Manual, and paste this in.
+# Entity ids assume the default name and friendly name in firmware/leaf.yaml.
+type: vertical-stack
+cards:
+  - type: tile
+    entity: sensor.nissan_leaf_battery
+    name: Leaf
+    icon: mdi:car-electric
+    features:
+      - type: bar-gauge
+  - type: glance
+    show_name: true
+    columns: 4
+    entities:
+      - entity: sensor.nissan_leaf_range_estimate
+        name: Range
+      - entity: sensor.nissan_leaf_charging
+        name: Charging
+      - entity: sensor.nissan_leaf_charge_power
+        name: Power
+      - entity: sensor.nissan_leaf_time_to_full
+        name: Full in
+  - type: entities
+    entities:
+      - entity: sensor.nissan_leaf_energy_left
+      - entity: sensor.nissan_leaf_battery_health
+      - entity: sensor.nissan_leaf_capacity_bars
+      - entity: sensor.nissan_leaf_battery_temperature
+      - entity: sensor.nissan_leaf_12v_battery
